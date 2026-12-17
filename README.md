@@ -2,4 +2,4 @@
 
 disse is miene websait ja
 
-van sithub
+via Github
