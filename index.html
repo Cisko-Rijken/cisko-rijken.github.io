@@ -1,254 +1,95 @@
 <!DOCTYPE html>
-<html>
-<head>
-    <title>Three.js OBJ Loader Debug</title>
-    <script src="js/three.min.js"></script>
-    <script src="js/OrbitControls.js"></script>
-    <script src="js/OBJLoader.js"></script>
-    <style>
-        /* Basic CSS reset */
-        body { margin: 0; padding: 0; overflow: hidden; }
-        canvas { display: block; } /* Prevent potential scrollbars */
-    </style>
-</head>
-<body>
-<script>
-    // Declare variables in the global scope
-    var scene;
-    var camera;
-    var renderer;
-    var cameraControl;
-
-
-    // --- Initialization Function ---
-    function init() {
-        console.log("Initializing scene..."); // Log: Check if init starts
-
-
-        // Create the main scene object
-        scene = new THREE.Scene();
-
-
-        // Setup renderer
-        createRenderer();
-
-
-        // Setup camera and controls
-        createCamera(); // Needs scene to exist for camera.lookAt
-
-
-        // Setup lights
-        createLight();
-
-
-        // Load the 3D model
-        loadModel(); // Check console for logs from this function
-
-
-        // Add the renderer's canvas element to the page
-        document.body.appendChild(renderer.domElement);
-
-
-        // Add event listener for window resizing
-        window.addEventListener('resize', onWindowResize, false);
-
-
-        // Start the rendering loop
-        render();
-        console.log("Initialization complete, starting render loop."); // Log: Check if init finishes
-    }
-
-
-    // --- Renderer Setup ---
-    function createRenderer() {
-        renderer = new THREE.WebGLRenderer({ antialias: true }); // Enable antialiasing for smoother edges
-        // Set clear color to black (0x000000)
-        renderer.setClearColor(0x000000, 1.0); // Corrected alpha value format
-        // Set renderer size to full window
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        // Enable shadow mapping
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Softer shadows (optional)
-        console.log("Renderer created."); // Log: Confirm renderer setup
-    }
-
-
-    // --- Camera Setup ---
-    function createCamera() {
-        // Create a perspective camera
-        camera = new THREE.PerspectiveCamera(
-            45, // Field of view
-            window.innerWidth / window.innerHeight, // Aspect ratio
-            0.1, // Near clipping plane
-            1000 // Far clipping plane
-        );
-        // Set camera position
-        camera.position.set(15, 16, 23); // Using .set for clarity
-        // Make the camera look at the center of the scene
-        camera.lookAt(scene.position); // scene needs to be defined before calling this
-
-
-        // Add orbit controls to allow mouse interaction
-        // OrbitControls needs the camera and the DOM element to listen to
-        cameraControl = new THREE.OrbitControls(camera, renderer.domElement);
-        cameraControl.enableDamping = true; // Optional: adds inertia to camera movement
-        cameraControl.dampingFactor = 0.25;
-        console.log("Camera and controls created."); // Log: Confirm camera setup
-    }
-
-
-    // --- Lighting Setup ---
-    function createLight() {
-        // Add a spotlight
-        var spotLight = new THREE.SpotLight(0xffffff, 1.0); // White light, default intensity
-        spotLight.position.set(10, 20, 40);
-        spotLight.angle = Math.PI / 6; // Set spotlight angle (adjust as needed)
-        spotLight.penumbra = 0.1; // Softness of the spotlight edge
-        spotLight.decay = 1; // How light intensity falls off with distance
-        spotLight.distance = 100; // Maximum range of the light
-
-
-        // Configure shadow properties
-        spotLight.castShadow = true;
-        spotLight.shadow.mapSize.width = 1024; // Shadow map resolution
-        spotLight.shadow.mapSize.height = 1024;
-        // Adjust shadow camera frustum (these might need tuning based on your scene size)
-        spotLight.shadow.camera.near = 10; // Original: 20
-        spotLight.shadow.camera.far = 80;  // Original: 50 - Increased range slightly
-        spotLight.shadow.camera.fov = 30;
-
-
-        scene.add(spotLight);
-
-
-        // *** DEBUGGING ADDITION: Add Ambient Light ***
-        // This provides some general illumination, ensuring objects aren't
-        // completely black even if they aren't hit directly by the spotlight.
-        var ambientLight = new THREE.AmbientLight(0x404040); // Soft white ambient light
-        scene.add(ambientLight);
-
-
-        console.log("Lights created (Spotlight and Ambient)."); // Log: Confirm light setup
-    }
-
-
-    // --- Model Loading ---
-    function loadModel() {
-        console.log("Attempting to load OBJ model..."); // Log: Start loading
-
-
-        // Create a material for the model
-        var material = new THREE.MeshPhongMaterial({
-            color: 0xffffff, // Explicitly set color to white (default)
-            specular: 0x222222,
-            shininess: 35
-            // side: THREE.DoubleSide // Useful if model faces might be inverted
-        });
-
-
-        // Instantiate the OBJ loader
-        var loader = new THREE.OBJLoader();
-
-
-        // Path to your OBJ file - **VERIFY THIS PATH IS CORRECT**
-        const modelPath = 'assets/mesh.obj';
-        console.log(`Loading model from: ${modelPath}`); // Log: Show the path being used
-
-
-        // Load the OBJ file
-        loader.load(
-            modelPath,
-            // *** onLoad Callback (Success) ***
-            function ( object ) {
-                console.log("OBJ Model Loaded Successfully:", object); // Log: Success and show object structure
-
-
-                // Traverse the loaded object hierarchy
-                object.traverse(function(child){
-                    // Check if the child is a mesh
-                    if (child instanceof THREE.Mesh){
-                        console.log("Applying material and settings to mesh:", child.name); // Log: Identify mesh being processed
-                        // Apply the created material
-                        child.material = material;
-                        // Adjust position (consider if this offset is correct for your model)
-                        child.position.y -= 10;
-                        // Enable shadows for this mesh
-                        child.castShadow = true;
-                        child.receiveShadow = true;
-                    }
-                });
-
-
-                // Add the loaded object (including its meshes) to the scene
-                scene.add(object);
-                console.log("Model added to the scene."); // Log: Confirm model added
-            },
-            // *** onProgress Callback (Optional) ***
-            function ( xhr ) {
-                // Log loading progress
-                if (xhr.lengthComputable) {
-                    console.log( ( xhr.loaded / xhr.total * 100 ) + '% loaded' );
-                } else {
-                    console.log( `Loaded ${xhr.loaded} bytes`);
-                }
-            },
-            // *** onError Callback (Failure) ***
-            // THIS IS CRUCIAL FOR DEBUGGING LOADING ISSUES
-            function ( error ) {
-                console.error( 'An error happened during OBJ loading:', error );
-                alert("Error loading OBJ model. Check console (F12) for details."); // Alert user
-            }
-        );
-    }
-
-
-    // --- Render Loop ---
-    function render() {
-        // Request the next frame
-        requestAnimationFrame(render);
-
-
-        // Update camera controls (needed for damping/auto-rotate)
-        cameraControl.update();
-
-
-        // Render the scene from the perspective of the camera
-        renderer.render(scene, camera);
-    }
-
-
-    // --- Handle Window Resize ---
-    function onWindowResize() {
-        // Update camera aspect ratio
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-
-
-        // Update renderer size
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        console.log("Window resized."); // Log: Confirm resize handling
-    }
-
-
-    // --- Start the application ---
-    init();
-
-
-</script>
-</body>
-</html>
-
-
-
-**How to Use This Code:**
-
- **Verify Paths:** Double-check that the paths to `three.min.js`, `OrbitControls.js`, `OBJLoader.js`, and especially `assets/mesh.obj` are correct relative to where you save this HTML file. If you downloaded the libraries, make sure they are in a `js` subfolder. If the `mesh.obj` is in `assets`, ensure that folder exists at the same level as your HTML file.
- **Open the HTML file in your browser.**
- **Open the Developer Console (F12).** Look carefully at the messages in the "Console" tab.
-    * You should see logs like "Initializing scene...", "Renderer created.", "Attempting to load OBJ model...".
-    * If the model loads, you'll see "OBJ Model Loaded Successfully..." and "Model added to the scene.".
-    * **If loading fails, you will see a red error message starting with "An error happened during OBJ loading:". This error message is key!** It might indicate a 404 Not Found (wrong path) or a problem parsing the file.
-    * Also check the "Network" tab again to confirm if `mesh.obj` is listed and whether its status is 200 (OK) or 404 (Not Found).
-
-
-
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CISKO</title>
+    <script type="module" crossorigin src="/assets/index.9c84b01b.js"></script>
+    <link rel="stylesheet" href="/assets/index.ff692298.css">
+  </head>
+  <body>
+    <canvas id="bg"></canvas>
+
+    <main>
+
+      <header>
+        <h1>Central Intelligence System Known Outlier</h1><!--knocking on, open, original, outlandish, oracle, observer, opulent, objecter, opposer --->
+ 
+ </header>
+<section>
+    <p><h1>⚛ Welcome to my universe ⚛</h1></p>   
+<span class="tiny">(And please just do not click on me!)</span>
+ </section>
+     
+
+      <blockquote>
+        <p>“To live effectively is to live with adequate information." <!--The tools we use will change, but the fundamentals of every engineering discipline will remain.” Grady Booch-->
+
+
+<br>—  Norbert Wiener</p>
+      </blockquote>
+
+      <section>
+        <h2>Back in those days..</h2>
+        <p>
+         I was seven the first time I saw a computer—an Apple II—and I’ve been hooked ever since. I learned the basics of BASIC, but I loved drawing just as much. There’s an interactivity to graphite on paper that nothing quite replaces: the way the lead bites into the grain, the immediate feedback of pressure and texture. A computer couldn’t match that.</p>
+<p>
+Back then, drawing on screen meant wrestling with a joystick—often a heavy metal box with red buttons that felt more like a game controller than a tool. You pushed the stick, tried to trace a curve, and settled for blocky shapes. There was no mouse in those days, at least not one you could count on.</p>
+<p>
+My dad was already working from home in the late 80s for Wolters Noordhof, an educational publisher. He’d dial into schools at 1200 baud to make a connection. When the internet finally arrived, getting online meant tying up the home phone line. If I tried to call my dad and heard a busy signal that meant he was online.</p>
+<p>
+In the end, a computer is nothing more than a sophisticated abacus, albeit an interconnected one.
+
+Ofcourse I met all kind of computers during my life, Pong, Atari, Space Invaders, After Burner, Amiga 1000, Commodore 64 (the one with the cassette tapes), Nintendo Gameboy, Super Nintendo, Nintendo 64, SEGA, Neo Geo and later on Apple Imac, loads of Windows PC'S and even a SGI. Once I even had a chance to see my uncle work on a mainframe computer running all these transactional servers, he was one still working with COBOL. 
+
+        </p>
+      </section>
+
+      <section class="light">
+        <h2>👩🏽‍🚀 Other stuff</h2>
+        <p>
+         My curiousity goes out to a lot of things. Besides drawing, I also like to play a game of chess from time to time, play drums and reading. I also like to travel, volunteering at events and some festivals. Since 2020 I helped organize a lot of underground dance events and in 2022 I started my own company. </p>
+        <h2>Ardet nec consumir</h2>
+        <p>
+          ATTENTION! Still under heavy construction! <p>Qui libero dolore pharetra sint erat nullam aliqua tempor. Tristique duis eu pharetra egestas blandit senectus irure erat massa pariatur in quis veniam tortor amet sed eleifend. Eu pharetra in erat eu id suspendisse a veniam egestas orcic sed minim. Accumsan at pharetra dolore aute eros cupidatat lorem proin eros tristique mollit elit.
+
+Tempor nostrud ea donec malesuada fugiat lorem veniam quis dolore ut. Culpa excepteur mollit aliquip pretium porttitor commodo excepteur imperdiet sollicitudin egestas erat accumsan. Dapibus porttitor fugiat officia faucibus et facilisis nisl. In adipiscing eiusmod deserunt veniam lorem nunc ipsum nullam nec pretium quis condimentum consequat facilisis dui. Ac amet potenti fringilla tristique tortor incididunt quis ut turpis veniam mollis magna sit ultricies irure.
+
+Tincidunt vel labore sint duis ut ullamco id excepteur nisi voluptat est exercitation gravida officia quis facilisis leo. Sit pellentesque fugiat qui urna pariatur nec velit ullamcorper ex ac aliqua. Malesuada sed magna eros magna sed egestas fames lacus lacinia sed labore commodo sit proident nullam. Condimentum condimentum lacinia scelerisque turpis qui et senectus laborum sit diam blandit. Et donec ultricies at nulla ut tincidunt quis esse quis veniam sed habitant odio massa egestas aliqua elit. Sit dui lorem morbi ut elit ac nulla proident.</p>
+        </p>
+      </section>
+
+      <blockquote>
+        <p>"Time is Art."
+
+
+<br>—  José Argüelles and Lloydine Bolon</p>
+      </blockquote>
+
+      <section class="left">
+        <h2>Nec consumir</h2>
+
+        <h3>Tetris Super Mario</h3>
+        <p>Sic transit gloria mundi.</p>
+        <h3>Joe & Mac</h3>
+        <p>Quis custodiet ipsos custodes?</p>
+        <h3>Starcraft & Quake</h3>
+        <p>Omnia mea mecum porto.</p>
+      </section>
+
+      <blockquote>
+        <p>To the moon!</p>
+      </blockquote>
+
+      <p class="easter-egg" id="egg">
+        🎉 You found me. The CISKO model has been crazed.<br>
+       
+      </p>
+
+    </main>
+
+<!--
+    <script type="module" src="src/main.js"></script> -->
+  </body>
+</html>   
